@@ -63,6 +63,22 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 #sonido{position:fixed;left:12px;top:12px;z-index:4;width:48px;height:48px;border:0;border-radius:50%;background:#0a2140e6;font-size:1.4rem;cursor:pointer}
 [hidden]{display:none!important}
 
+/* Pregunta */
+.candado{font-size:3.5rem;line-height:1.1}
+#pRespuesta{width:100%;margin-top:.6rem;padding:.7rem;border:3px solid #17304d;border-radius:12px;background:#fff;color:#17304d;font:800 1.2rem Nunito,sans-serif;text-align:center}
+#pAviso{min-height:1.5em;margin-top:.6rem;font-weight:800;color:#b81a30}
+#dPregunta .boton{margin-top:.8rem}
+.boton.despues{background:none;color:#17304d;box-shadow:none;font-size:1rem}
+
+/* Broma del escáner */
+#dTarjeta{position:relative;overflow:hidden;width:min(100%,250px);margin:auto;padding:1rem;border-radius:16px;background:linear-gradient(135deg,#1479d6,#0a2140);color:#fff;font-family:"Lilita One",Impact,sans-serif;box-shadow:0 8px 18px #0005}
+#dMonto{display:block;font-size:4rem;line-height:1.1}
+.escaneando #dTarjeta::after{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:#3dff9e;box-shadow:0 0 18px 7px #3dff9e;animation:laser 1.1s ease-in-out infinite alternate}
+#dLista{list-style:none;padding:0;margin-top:.7rem;text-align:left;font-size:.92rem;line-height:1.25}
+#dLista li{display:flex;justify-content:space-between;gap:.7rem;padding:.35rem 0;border-bottom:1px dashed #17304d44;animation:aparecer .35s}
+.resta{color:#b81a30}.suma{color:#137a4b}
+@keyframes laser{to{top:calc(100% - 5px)}}
+
 @keyframes aurora{to{transform:translateX(9%) skewX(-14deg)}}
 @keyframes volar{40%,100%{transform:translate(calc(-100vw - 120%),-20px) rotate(4deg)}}
 @keyframes caer{from{transform:translateY(-100vh) rotate(-40deg)}}
@@ -90,9 +106,22 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 <dialog id="dialogo" aria-labelledby="dTitulo">
   <div id="dEmoji" aria-hidden="true"></div>
   <img id="dFoto" alt="" hidden>
+  <div id="dTarjeta" hidden>ROBLOX<b id="dMonto"></b></div>
   <h2 id="dTitulo"></h2>
   <p id="dTexto"></p>
+  <ul id="dLista" aria-live="polite"></ul>
   <form method="dialog"><button class="boton">¡Genial!</button></form>
+</dialog>
+
+<dialog id="dPregunta" aria-labelledby="pTexto">
+  <form id="pForm">
+    <div class="candado" aria-hidden="true">🔒</div>
+    <h2 id="pTexto"></h2>
+    <input id="pRespuesta" aria-labelledby="pTexto" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <p id="pAviso" role="alert"></p>
+    <button class="boton">Desbloquear</button>
+    <button class="boton despues" type="button">Ahora no</button>
+  </form>
 </dialog>
 
 <script>
@@ -101,8 +130,23 @@ const NOMBRE = "Dyllan Ismael";
 const MENSAJE_FINAL = "¡Abriste todos tus regalos! Feliz Navidad 🎅";
 // "foto" es opcional: sube la imagen junto a este archivo y pon foto: "bici.jpg"
 const REGALOS = [
-  { emoji: "🎮", titulo: "Robux para Roblox", texto: "¡Canjeado! Papá Noel ya los envió a tu cuenta. Entra a Roblox y revisa tu saldo." },
-  { emoji: "🪂", titulo: "paVos para Fortnite", texto: "¡Canjeado! Papá Noel ya los envió a tu cuenta. Entra a Fortnite y revisa tus paVos." },
+  { emoji: "🎮", titulo: "Tarjeta de Roblox de $25", texto: "Era broma: ¡este año te portaste genial! Papá Noel envía tus Robux a tu cuenta de Roblox. 🎅",
+    pregunta: "¿Cómo se llama el reno de la nariz roja?", pista: "Empieza con R y brilla en la noche",
+    respuestas: ["edf10d60331f6bacb92ced9aec8da18b5cd8962f40dbffbcc4f2b56cfdfeb258", "a34467af68507b8a79501653055ddcea960689bba444e339acd557eea4ca2538"],
+    // Broma: empieza en "maximo" y cada línea suma o resta hasta llegar al premio real (100 - 90 + 15 = 25)
+    maximo: 100,
+    escaner: [
+      ["😇 Ser buena persona: confirmado", 0],
+      ["🛏️ Tendió la cama: casi pocas veces", -20],
+      ["🎮 «Una partida más y ya»: muchísimas veces", -25],
+      ["🚿 Se baña a la velocidad de la luz... y no muy bien", -15],
+      ["🏃 Dijo «ya voy» y no fue: a cada rato", -20],
+      ["🧦 Medias perdidas bajo la cama: un montón", -10],
+      ["❤️ Buen corazón: nivel legendario", 15],
+    ] },
+  { emoji: "🪂", titulo: "paVos para Fortnite", texto: "¡Vienen en camino en el trineo! Revisa tu cuenta en estos días 🛷",
+    pregunta: "¿Qué se pone en la punta del árbol de Navidad?", pista: "También se ve en el cielo de noche",
+    respuestas: ["d9078313c20e82941879e10262ab7a761f29a61e835f9a76a742f3f914cea941"] },
 ];
 /* =============================================== */
 
@@ -154,6 +198,55 @@ function mostrarAbierto(boton, r) {
   boton.querySelector(".etiqueta").replaceChildren(titulo, r.texto);
 }
 
+const pausa = ms => new Promise(listo => setTimeout(listo, ms));
+let turno = 0, pendiente = null;
+async function escanear(r) {
+  const mio = ++turno, vigente = () => mio === turno;   // si cierra la ventana, la broma se detiene
+  const dialogo = $("dialogo"), boton = dialogo.querySelector(".boton");
+  let monto = r.maximo;
+  boton.hidden = true;
+  $("dMonto").textContent = "$" + monto;
+  $("dTitulo").textContent = "¡PREMIO MÁXIMO!";
+  $("dTexto").textContent = `¡Te tocó la tarjeta de Roblox de $${monto}!`;
+  fanfarria();
+  await pausa(3800); if (!vigente()) return;
+
+  [440, 330, 440, 330].forEach((hz, k) => nota(hz, k * .25, .25, .2));
+  $("dTitulo").textContent = "⚠️ Un momento...";
+  $("dTexto").textContent = "Papá Noel tiene que revisar cómo te portaste este año.";
+  await pausa(3000); if (!vigente()) return;
+
+  dialogo.classList.add("escaneando");
+  $("dTitulo").textContent = "Escaneando tu año...";
+  $("dTexto").textContent = "";
+  for (const [texto, cambio] of r.escaner) {
+    await pausa(1300); if (!vigente()) return;
+    const linea = document.createElement("li"), valor = document.createElement("b");
+    valor.textContent = cambio ? (cambio > 0 ? "+$" : "-$") + Math.abs(cambio) : "✔";
+    valor.className = cambio < 0 ? "resta" : "suma";
+    linea.append(texto, valor);
+    $("dLista").append(linea);
+    linea.scrollIntoView({ block: "nearest" });
+    nota(cambio < 0 ? 220 : 880, 0, .35, .2);
+    for (let k = Math.abs(cambio); k > 0; k--) {
+      monto += Math.sign(cambio);
+      $("dMonto").textContent = "$" + monto;
+      await pausa(25); if (!vigente()) return;
+    }
+  }
+  await pausa(1600); if (!vigente()) return;
+
+  dialogo.classList.remove("escaneando");
+  $("dLista").replaceChildren();
+  $("dTitulo").textContent = "¡APROBADO! " + r.titulo;
+  $("dTexto").textContent = r.texto;
+  boton.hidden = false;
+  boton.focus();
+  dialogo.scrollTop = 0;
+  confeti(innerWidth / 2, innerHeight * .4, 160);
+  fanfarria();
+}
+
 let ocupado = false;
 function abrir(boton, i) {
   if (ocupado || abiertos.has(i)) return;
@@ -166,21 +259,55 @@ function abrir(boton, i) {
     const r = REGALOS[i];
     boton.classList.remove("abriendo");
     mostrarAbierto(boton, r);
+    if (r.escaner) { boton.querySelector(".etiqueta").textContent = "¿Qué será?"; pendiente = [boton, r]; }   // no adelantar el final
     const caja = boton.getBoundingClientRect();
     confeti(caja.x + caja.width / 2, caja.y + 40, 130);
     campanas();
     setTimeout(() => {
       $("dEmoji").textContent = r.emoji;
-      $("dEmoji").hidden = !!r.foto;
+      $("dEmoji").hidden = !!(r.foto || r.escaner);
+      $("dTarjeta").hidden = !r.escaner;
       $("dFoto").hidden = !r.foto;
       if (r.foto) $("dFoto").src = r.foto;
       $("dTitulo").textContent = r.titulo;
       $("dTexto").textContent = r.texto;
       $("dialogo").showModal();
+      if (r.escaner) escanear(r);
       ocupado = false;
     }, 700);
   }, 900);
 }
+
+/* Preguntas para desbloquear. Se compara la huella (SHA-256), no el texto.
+   ponytail: es un juego, no seguridad: una respuesta corta se puede adivinar. No guardar aquí códigos de canje. */
+const limpiar = t => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "").trim().replace(/\s+/g, " ").replace(/^(el|la|los|las|un|una) /, "");
+async function huella(t) {   // para crear una nueva: en la consola del navegador, await huella("respuesta")
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(limpiar(t)));
+  return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+let preguntado, fallos;
+function tocar(boton, i) {
+  if (ocupado || abiertos.has(i)) return;
+  if (!REGALOS[i].pregunta) return abrir(boton, i);
+  preguntado = [boton, i]; fallos = 0;
+  $("pTexto").textContent = REGALOS[i].pregunta;
+  $("pRespuesta").value = $("pAviso").textContent = "";
+  $("dPregunta").showModal();
+  $("pRespuesta").focus();
+}
+$("pForm").onsubmit = async e => {
+  e.preventDefault();
+  const [boton, i] = preguntado, r = REGALOS[i];
+  if (r.respuestas.includes(await huella($("pRespuesta").value))) {
+    $("dPregunta").close();
+    return abrir(boton, i);
+  }
+  fallos++;
+  $("pAviso").textContent = fallos > 1 && r.pista ? "Pista: " + r.pista : "Mmm... esa no es. ¡Intenta otra vez!";
+  nota(196, 0, .4, .2);
+  $("pRespuesta").select();
+};
+$("dPregunta").querySelector(".despues").onclick = () => $("dPregunta").close();
 
 REGALOS.forEach((r, i) => {
   const boton = document.createElement("button");
@@ -189,12 +316,17 @@ REGALOS.forEach((r, i) => {
   boton.style.cssText = `--papel:${papel};--cinta:${cinta}`;
   boton.innerHTML = `<span class="caja" style="animation-delay:-${i * .4}s"><span class="premio" aria-hidden="true"></span><span class="base"></span><span class="tapa"></span></span><span class="etiqueta">Regalo ${i + 1}</span>`;
   if (abiertos.has(i)) mostrarAbierto(boton, r);
-  boton.onclick = () => abrir(boton, i);
+  boton.onclick = () => tocar(boton, i);
   $("regalos").append(boton);
 });
 actualizarEstado();
 
 $("dialogo").onclose = () => {
+  turno++;
+  $("dialogo").classList.remove("escaneando");
+  $("dialogo").querySelector(".boton").hidden = false;
+  $("dLista").replaceChildren();
+  if (pendiente) { mostrarAbierto(...pendiente); pendiente = null; }
   if (!actualizarEstado()) {
     scrollTo({ top: 0, behavior: "smooth" });
     fanfarria();
