@@ -60,6 +60,7 @@ dialog::backdrop{background:#04102999}
 dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 .boton{margin-top:1.4rem;padding:.7rem 1.8rem;border:0;border-radius:14px;background:#137a4b;color:#fff;font-size:1.25rem;cursor:pointer;box-shadow:0 5px 0 #0b5232}
 .boton:active{transform:translateY(4px);box-shadow:0 1px 0 #0b5232}
+#sonido{position:fixed;left:12px;top:12px;z-index:4;width:48px;height:48px;border:0;border-radius:50%;background:#0a2140e6;font-size:1.4rem;cursor:pointer}
 [hidden]{display:none!important}
 
 @keyframes aurora{to{transform:translateX(9%) skewX(-14deg)}}
@@ -79,6 +80,7 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 </div>
 <canvas id="lienzo" aria-hidden="true"></canvas>
 
+<button id="sonido" aria-label="Silenciar">🔊</button>
 <header>
   <h1 id="nombre"></h1>
   <p id="estado" aria-live="polite"></p>
@@ -99,8 +101,8 @@ const NOMBRE = "Dyllan Ismael";
 const MENSAJE_FINAL = "¡Abriste todos tus regalos! Feliz Navidad 🎅";
 // "foto" es opcional: sube la imagen junto a este archivo y pon foto: "bici.jpg"
 const REGALOS = [
-  { emoji: "🎮", titulo: "Tarjeta regalo de Roblox", texto: "¡Para tus Robux! Papá Noel te entregará el código en persona." },
-  { emoji: "🪂", titulo: "Tarjeta de paVos de Fortnite", texto: "¡Para skins y bailes! Papá Noel te entregará el código en persona." },
+  { emoji: "🎮", titulo: "Robux para Roblox", texto: "¡Canjeado! Papá Noel ya los envió a tu cuenta. Entra a Roblox y revisa tu saldo." },
+  { emoji: "🪂", titulo: "paVos para Fortnite", texto: "¡Canjeado! Papá Noel ya los envió a tu cuenta. Entra a Fortnite y revisa tus paVos." },
 ];
 /* =============================================== */
 
@@ -156,10 +158,10 @@ let ocupado = false;
 function abrir(boton, i) {
   if (ocupado || abiertos.has(i)) return;
   ocupado = true;
-  try { audio ??= new AudioContext(); audio.resume(); } catch {}   // iPhone solo permite sonido si se activa en el toque
   abiertos.add(i);                       // se guarda antes de animar: recargar no lo vuelve a cerrar
   try { localStorage.setItem(CLAVE, JSON.stringify([...abiertos])); } catch {}
   boton.classList.add("abriendo");
+  cascabel();
   setTimeout(() => {
     const r = REGALOS[i];
     boton.classList.remove("abriendo");
@@ -195,21 +197,53 @@ actualizarEstado();
 $("dialogo").onclose = () => {
   if (!actualizarEstado()) {
     scrollTo({ top: 0, behavior: "smooth" });
+    fanfarria();
     for (let k = 0; k < 5; k++) setTimeout(() => confeti(Math.random() * innerWidth, innerHeight * .35, 90), k * 350);
   }
 };
 
-/* Sonido de campanitas, sin archivos */
-let audio;
-function campanas() {
+/* Sonidos hechos con código, sin archivos. El navegador solo los permite después del primer toque. */
+let audio, salida, silencio = false;
+function activarAudio() {
   try {
-    [659, 784, 988, 1319].forEach((hz, k) => {
-      const t = audio.currentTime + k * .12, osc = audio.createOscillator(), vol = audio.createGain();
-      osc.type = "triangle"; osc.frequency.value = hz;
-      vol.gain.setValueAtTime(.2, t); vol.gain.exponentialRampToValueAtTime(.001, t + .7);
-      osc.connect(vol).connect(audio.destination); osc.start(t); osc.stop(t + .7);
-    });
+    if (!audio) {
+      audio = new AudioContext();
+      salida = audio.createGain();
+      salida.connect(audio.destination);
+      villancico();
+    }
+    if (audio.state !== "running") audio.resume();
   } catch {}
+}
+["click", "touchend"].forEach(e => addEventListener(e, activarAudio, true));
+document.addEventListener("visibilitychange", () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+$("sonido").onclick = () => {
+  silencio = !silencio;
+  if (salida) salida.gain.value = silencio ? 0 : 1;
+  $("sonido").textContent = silencio ? "🔇" : "🔊";
+  $("sonido").setAttribute("aria-label", silencio ? "Activar sonido" : "Silenciar");
+};
+function nota(hz, espera, dura, volumen) {
+  if (!audio) return;
+  const t = audio.currentTime + espera, osc = audio.createOscillator(), vol = audio.createGain();
+  osc.type = "triangle"; osc.frequency.value = hz;
+  vol.gain.setValueAtTime(volumen, t); vol.gain.exponentialRampToValueAtTime(.001, t + dura);
+  osc.connect(vol).connect(salida); osc.start(t); osc.stop(t + dura);
+  return osc;
+}
+const cascabel = () => { for (let k = 0; k < 9; k++) nota(azar(2200, 3200), k * .1, .09, .08); };
+const campanas = () => [659, 784, 988, 1319].forEach((hz, k) => nota(hz, k * .12, .7, .2));
+const fanfarria = () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((hz, k) => nota(hz, k * .16, k === 7 ? 1.5 : .4, .2));
+function villancico() {   // Jingle Bells (dominio público): nota y duración en tiempos
+  const HZ = { C: 523, D: 587, E: 659, F: 698, G: 784 };
+  const inicio = "E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 ";
+  let t = .3, ultima;
+  for (const n of (inicio + "E1 D1 D1 E1 D2 G2 " + inicio + "G1 G1 F1 D1 C4").split(" ")) {
+    const dura = n.slice(1) * .3;
+    ultima = nota(HZ[n[0]], t, dura + .25, .05);
+    t += dura;
+  }
+  ultima.onended = villancico;
 }
 
 /* Nieve y confeti */
