@@ -197,12 +197,14 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 const NOMBRE = "Dyllan Ismael";
 // Los regalos se abren a esta hora (-05:00 = Ecuador). Para quitar la espera: const APERTURA = "";
 const APERTURA = "2026-12-25T00:00:00-05:00";
+// Cada frase tiene su audio en voz/santa-1.mp3, santa-2.mp3... Si cambias un texto, hay que rehacer su audio.
 const LLAMADA = [
-  "¡Jo, jo, jo! ¿Hablo con Dyllan Ismael?",
+  "¿Hablo con Dyllan Ismael?",
   "Te llamo desde el trineo, así que hablo rápido... ¡Rodolfo, mira al frente!",
   "Te dejé unos regalos, pero primero tengo que revisar unas cositas de tu año.",
   "No te pongas nervioso. Bueno... un poquito sí. ¡Suerte! 🎅",
 ];
+const LECTURA = 4500;   // milisegundos para leer cada frase del reno
 const MENSAJE_FINAL = "¡Abriste todos tus regalos! Feliz Navidad 🎅";
 // "foto" es opcional: sube la imagen junto a este archivo y pon foto: "bici.jpg"
 const REGALOS = [
@@ -330,7 +332,7 @@ function apelar(monto) {   // el botón se escapa unas veces y luego Papá Noel 
       b.hidden = true; b.classList.remove("huye"); b.style.cssText = "";
       $("dTitulo").textContent = "Apelación aceptada";
       $("dTexto").textContent = texto;
-      await pausa(2200);
+      await pausa(3500);
       listo();
     };
     const limite = setTimeout(() => fin("El reno se aburrió de esperar. Revisaremos tu caso..."), 16000);
@@ -367,8 +369,8 @@ async function escanear(r) {
   dialogo.classList.add("escaneando");
   $("dTitulo").textContent = "Escaneando...";
   $("dTexto").textContent = "";
+  await pausa(1500);
   for (const [texto, cambio, reno, extra] of r.escaner) {
-    await pausa(1900);
     if (extra === "medidor") await medirBano();
     if (extra === "apelar") await apelar(monto);
     const linea = document.createElement("li"), valor = document.createElement("b");
@@ -377,6 +379,7 @@ async function escanear(r) {
     linea.append(texto, valor);
     $("dLista").append(linea);
     $("dTexto").textContent = `🦌 «${reno}»`;
+    const dicho = hablar(reno, true);
     linea.scrollIntoView({ block: "nearest" });
     nota(cambio < 0 ? 220 : 880, 0, .35, .2);
     for (let k = Math.abs(cambio); k > 0; k--) {
@@ -384,9 +387,10 @@ async function escanear(r) {
       $("dMonto").textContent = "$" + monto;
       await pausa(25);
     }
+    await Promise.all([pausa(LECTURA), Promise.race([dicho, pausa(9000)])]);   // el tope evita quedarse trabado si el teléfono no avisa
   }
-  await pausa(2600);
 
+  callar();   // devuelve la música a su volumen
   guardar(REGALOS.indexOf(r));
   dialogo.classList.remove("escaneando");
   $("dLista").replaceChildren();
@@ -554,10 +558,10 @@ function activarAudio() {
   } catch {}
 }
 ["click", "touchend"].forEach(e => addEventListener(e, activarAudio, true));
-document.addEventListener("visibilitychange", () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) callar(); if (audio) document.hidden ? audio.suspend() : audio.resume(); });
 $("sonido").onclick = () => {
   silencio = !silencio;
-  if (salida) salida.gain.value = silencio ? 0 : 1;
+  callar();
   $("sonido").textContent = silencio ? "🔇" : "🔊";
   $("sonido").setAttribute("aria-label", silencio ? "Activar sonido" : "Silenciar");
 };
@@ -584,6 +588,39 @@ function villancico() {   // Jingle Bells (dominio público): nota y duración e
   ultima.onended = villancico;
 }
 
+/* Voces: Papá Noel usa los audios de voz/ y, si fallan, la voz del teléfono (grave). El reno usa la del teléfono (aguda). Si no hay, queda el texto. */
+const voz = window.speechSynthesis;
+const volumen = v => { if (salida) salida.gain.value = silencio ? 0 : v; };
+voz?.getVoices();   // algunos navegadores cargan la lista recién al pedirla
+let frase;
+const pista = new Audio();   // uno solo: el iPhone solo deja seguir sonando al que arrancó con el toque
+function callar() { frase = null; voz?.cancel(); pista.pause(); volumen(1); }
+function decirSanta(k) {   // la promesa se cumple al terminar la frase
+  if (silencio) return Promise.resolve();
+  callar();
+  pista.src = `voz/santa-${k + 1}.mp3`;
+  volumen(.25);
+  return new Promise(listo => {
+    pista.onended = pista.onpause = () => { volumen(1); listo(); };
+    pista.play().catch(e => e.name === "AbortError" ? listo() : hablar(LLAMADA[k]).then(listo));
+  });
+}
+function hablar(texto, reno = false) {   // la promesa se cumple al terminar de hablar
+  if (!voz || silencio) return Promise.resolve();
+  callar();
+  const u = frase = new SpeechSynthesisUtterance(texto.replace(/\p{Extended_Pictographic}/gu, ""));
+  const voces = voz.getVoices().filter(v => /^es/i.test(v.lang));
+  const santa = voces.find(v => /juan|diego|jorge|carlos|pablo|ra[uú]l|male\b/i.test(v.name) && !/female/i.test(v.name)) || voces.find(v => /US|MX|419/.test(v.lang)) || voces[0] || null;
+  u.voice = reno ? voces.find(v => v !== santa && v.localService) || santa : santa;
+  u.lang = u.voice?.lang || "es-MX";
+  u.pitch = reno ? 1.8 : .5; u.rate = reno ? 1.05 : .92;
+  volumen(.25);
+  return new Promise(listo => {
+    u.onend = u.onerror = () => { if (frase === u) volumen(1); listo(); };
+    voz.speak(u);
+  });
+}
+
 /* Entrada: toque -> cuenta regresiva -> llamada -> regalos
    ponytail: usa la hora del teléfono; quien la cambie se salta la espera. */
 $("regalos").inert = true;
@@ -602,6 +639,7 @@ $("inicio").onclick = () => {
   pintarReloj();
 };
 function entrar() {
+  callar();
   $("llamada").hidden = true;
   $("regalos").inert = false;
   document.body.classList.remove("espera");
@@ -610,20 +648,23 @@ function llamar() {
   if (abiertos.size) return entrar();   // si ya abrió algo, Papá Noel no vuelve a llamar
   const timbre = () => [880, 1108, 880, 1108].forEach((hz, k) => nota(hz, k * .13, .13, .2));
   const sonar = setInterval(timbre, 1800);
-  let k = 0;
   $("llamada").hidden = false;
   $("llamada").classList.add("sonando");
   $("lDice").textContent = "Llamada entrante desde el Polo Norte...";
   timbre();
   $("lNo").onclick = () => { $("lDice").textContent = "Papá Noel insiste. A él no se le cuelga. 😤"; $("lNo").hidden = true; };
-  $("lSi").onclick = () => {
+  $("lSi").onclick = async () => {
     clearInterval(sonar);
     $("llamada").classList.remove("sonando");
-    $("lNo").hidden = true;
-    if (k === LLAMADA.length) return entrar();
-    $("lDice").textContent = LLAMADA[k++];
-    $("lSi").textContent = k === LLAMADA.length ? "¡Ver mis regalos!" : "Siguiente";
-    nota(200, 0, .3, .2);
+    $("lNo").hidden = $("lSi").hidden = true;
+    for (let k = 0; k < LLAMADA.length; k++) {
+      while (document.hidden) await pausa(300);   // si sale de la página, Santa espera
+      $("lDice").textContent = LLAMADA[k];
+      // al menos LECTURA para leer (sirve en silencio) y un tope por si el audio se traba
+      await Promise.all([pausa(LECTURA), Promise.race([decirSanta(k), pausa(12000)])]);
+      await pausa(400);
+    }
+    entrar();
   };
 }
 
