@@ -66,7 +66,37 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 /* Pantalla de inicio: el toque permite que suene la música */
 #inicio{position:fixed;inset:0;z-index:5;width:100%;border:0;background:#07122bd9;color:#fff;font:400 clamp(1.7rem,7vw,2.6rem)/1.25 "Lilita One",Impact,sans-serif;cursor:pointer}
 #inicio span{display:block;font-size:6rem;animation:sacudir .9s infinite}
-#inicio:not([hidden])~header h1 span{animation-play-state:paused}
+.espera h1 span{animation-play-state:paused}
+.capa{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem;background:#07122bf0}
+.capa h2{font-size:2.2rem;line-height:1.15}
+#reloj{font:400 clamp(3rem,16vw,6rem)/1 "Lilita One",Impact,sans-serif;color:#ffe066;font-variant-numeric:tabular-nums}
+.foto{font-size:6rem;line-height:1.2;width:9.5rem;height:9.5rem;border-radius:50%;background:#137a4b;display:grid;place-items:center}
+.sonando .foto{animation:sacudir .5s infinite}
+.capa .fila{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
+.rechazar{background:#b81a30;box-shadow:0 5px 0 #7d0f1f}
+#lDice{min-height:6em;max-width:24rem;font-size:1.2rem}
+
+/* Juego de los copos */
+#dJuego{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:linear-gradient(#07122b,#1d5c74);color:#fff}
+#jInfo{position:absolute;inset:1rem 1rem auto;font-weight:800;font-size:1.2rem;pointer-events:none;z-index:1}
+#jFin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;z-index:2}
+.copo{position:absolute;top:-80px;width:72px;height:72px;border:0;background:none;font-size:2.9rem;line-height:1;cursor:pointer;touch-action:none;animation:nevar 3.4s linear forwards}
+@keyframes nevar{to{transform:translateY(calc(100vh + 160px)) rotate(200deg)}}
+
+/* Diploma */
+#diploma{width:min(90%,430px);margin:2rem auto 0;padding:1.5rem 1.2rem;border:6px double #137a4b;border-radius:18px;background:#fffaf0;color:#17304d}
+#diploma p{margin-top:.6rem}
+#diploma .sello{margin:0;font-size:3.5rem;line-height:1.1}
+#diploma h2{font-size:1.5rem;line-height:1.15}
+#cNombre,#diploma .firma{font-family:"Lilita One",Impact,sans-serif;color:#137a4b}
+#cNombre{font-size:2.3rem;line-height:1.1}
+#diploma .firma{font-size:1.4rem}
+
+/* Detector de regalos */
+#detector{max-width:520px;margin:0 auto;padding:0 1rem 3rem}
+#detector div{margin-top:1rem;padding:1rem;border-radius:16px;background:#0a2140e6}
+#detector h2{font-size:1.3rem}
+#detector .boton{margin-top:.7rem;font-size:1.05rem;padding:.5rem 1.3rem}
 
 /* Pregunta */
 .candado{font-size:3.5rem;line-height:1.1}
@@ -82,6 +112,9 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 #dLista{list-style:none;padding:0;margin-top:.7rem;text-align:left;font-size:.92rem;line-height:1.25}
 #dLista li{display:flex;justify-content:space-between;gap:.7rem;padding:.35rem 0;border-bottom:1px dashed #17304d44;animation:aparecer .35s}
 .resta{color:#b81a30}.suma{color:#137a4b}
+#dLista progress{width:45%;accent-color:#1479d6}
+#apelar{background:#1479d6;box-shadow:0 5px 0 #0a4a86;touch-action:none;transition:left .18s,top .18s}
+#apelar.huye{position:fixed;z-index:3;margin:0}
 @keyframes laser{to{top:calc(100% - 5px)}}
 
 @keyframes aurora{to{transform:translateX(9%) skewX(-14deg)}}
@@ -93,7 +126,7 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="espera">
 <div class="cielo" aria-hidden="true">
   <div class="aurora"></div><div class="luna"></div>
   <div class="trineo">🦌🦌🦌🛷🎅</div>
@@ -103,11 +136,33 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 
 <button id="inicio"><span aria-hidden="true">🎁</span>Papá Noel dejó algo para ti<br>Toca para entrar</button>
 <button id="sonido" aria-label="Silenciar">🔊</button>
+<section id="cuenta" class="capa" hidden>
+  <h2>Papá Noel todavía viene en camino 🛷</h2>
+  <p>Tus regalos se podrán abrir en:</p>
+  <p id="reloj" role="timer"></p>
+  <p>¡No cierres los ojos... o mejor sí! 😴</p>
+</section>
+<section id="llamada" class="capa" hidden>
+  <div class="foto" aria-hidden="true">🎅</div>
+  <h2>Papá Noel</h2>
+  <p id="lDice" aria-live="polite"></p>
+  <div class="fila"><button class="boton rechazar" id="lNo">Rechazar</button><button class="boton" id="lSi">Contestar</button></div>
+</section>
 <header>
   <h1 id="nombre"></h1>
   <p id="estado" aria-live="polite"></p>
 </header>
+<section id="diploma" hidden>
+  <p class="sello" aria-hidden="true">🏅</p>
+  <h2>Certificado oficial del Polo Norte</h2>
+  <p>Papá Noel certifica que</p>
+  <p id="cNombre"></p>
+  <p><b>Aprobó el año... por poquito 😂</b></p>
+  <p>Debilidad: la ducha 🚿<br>Fortaleza: su buen corazón ❤️</p>
+  <p class="firma">Papá Noel 🎅</p>
+</section>
 <main id="regalos"></main>
+<aside id="detector" aria-live="polite"></aside>
 
 <dialog id="dialogo" aria-labelledby="dTitulo">
   <div id="dEmoji" aria-hidden="true"></div>
@@ -116,7 +171,14 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
   <h2 id="dTitulo"></h2>
   <p id="dTexto"></p>
   <ul id="dLista" aria-live="polite"></ul>
-  <form method="dialog"><button class="boton">¡Genial!</button></form>
+  <button id="apelar" type="button" class="boton" hidden>Apelar la decisión</button>
+  <form method="dialog"><button class="boton" id="genial">¡Genial!</button></form>
+</dialog>
+
+<dialog id="dJuego" aria-label="Atrapa los copos">
+  <p id="jInfo"></p>
+  <div id="campo"></div>
+  <div id="jFin"><h2 id="jTitulo"></h2><p id="jTexto"></p><button class="boton" id="jBoton" type="button"></button></div>
 </dialog>
 
 <dialog id="dPregunta" aria-labelledby="pTexto">
@@ -133,27 +195,38 @@ dialog h2{margin:.5rem 0;font-size:2rem;line-height:1.1;color:#b81a30}
 <script>
 /* ============ EDITA SOLO ESTA PARTE ============ */
 const NOMBRE = "Dyllan Ismael";
+// Los regalos se abren a esta hora (-05:00 = Ecuador). Para quitar la espera: const APERTURA = "";
+const APERTURA = "2026-12-25T00:00:00-05:00";
+const LLAMADA = [
+  "¡Jo, jo, jo! ¿Hablo con Dyllan Ismael?",
+  "Te llamo desde el trineo, así que hablo rápido... ¡Rodolfo, mira al frente!",
+  "Te dejé unos regalos, pero primero tengo que revisar unas cositas de tu año.",
+  "No te pongas nervioso. Bueno... un poquito sí. ¡Suerte! 🎅",
+];
 const MENSAJE_FINAL = "¡Abriste todos tus regalos! Feliz Navidad 🎅";
 // "foto" es opcional: sube la imagen junto a este archivo y pon foto: "bici.jpg"
 const REGALOS = [
-  { emoji: "🎮", titulo: "Tarjeta de Roblox de $25", texto: "Era broma: ¡este año te portaste genial! Papá Noel te dejó algo escondido en tu cajón de ropa. ¡Corre a buscarlo! 🎅",
+  { emoji: "🎮", titulo: "Tarjeta de Roblox de $25", texto: "Era broma: ¡este año te portaste genial! Escondí tu tarjeta en la casa: usa el detector de regalos que está más abajo. 🧭",
+    pistas: ["🥶 Frío, frío... no está en la cocina.", "😐 Tibio: es algo que abres casi todos los días.", "🥵 Caliente: ahí guardas lo que te pones.", "🔥 ¡Te quemas! Busca en tu cajón de ropa."],
     pregunta: "¿Cómo se llama el reno de la nariz roja?", pista: "Empieza con R y brilla en la noche",
     respuestas: ["edf10d60331f6bacb92ced9aec8da18b5cd8962f40dbffbcc4f2b56cfdfeb258", "a34467af68507b8a79501653055ddcea960689bba444e339acd557eea4ca2538"],
-    // Broma: empieza en "maximo" y cada línea suma o resta hasta llegar al premio real (100 - 90 + 15 = 25)
+    // Empieza en "maximo" y cada línea suma o resta hasta llegar al premio real (100 - 90 + 15 = 25). Lo tercero lo dice el reno.
     maximo: 100,
     escaner: [
-      ["😇 Ser buena persona: confirmado", 0],
-      ["🛏️ Tendió la cama: casi pocas veces", -20],
-      ["🎮 «Una partida más y ya»: muchísimas veces", -25],
-      ["🚿 Se baña a la velocidad de la luz... y no muy bien", -15],
-      ["🏃 Dijo «ya voy» y no fue: a cada rato", -20],
-      ["🧦 Medias perdidas bajo la cama: un montón", -10],
-      ["❤️ Buen corazón: nivel legendario", 15],
+      ["😇 Ser buena persona: confirmado", 0, "Va bien... demasiado bien. Sospechoso."],
+      ["🛏️ Tendió la cama: casi pocas veces", -20, "Esa cama pidió ayuda dos veces."],
+      ["🎮 «Una partida más y ya»: muchísimas veces", -25, "Uy, eso no se lo cuentes a nadie de la casa."],
+      ["🚿 Se baña a la velocidad de la luz... y no muy bien", -15, "Yo soy un reno y me baño más que él.", "medidor"],
+      ["🏃 Dijo «ya voy» y no fue: a cada rato", -20, "Todavía lo están esperando."],
+      ["🧦 Medias perdidas bajo la cama: un montón", -10, "Una ya tiene vida propia."],
+      ["❤️ Buen corazón: nivel legendario", 15, "Bueno... la verdad, me cae muy bien.", "apelar"],
     ] },
   { emoji: "🪂", titulo: "paVos para Fortnite", texto: "¡Vienen en camino en el trineo! Revisa tu cuenta en estos días 🛷",
+    juego: true,
     pregunta: "¿Qué se pone en la punta del árbol de Navidad?", pista: "También se ve en el cielo de noche",
     respuestas: ["d9078313c20e82941879e10262ab7a761f29a61e835f9a76a742f3f914cea941"] },
-  { emoji: "🧼", titulo: "Vale por un baño largo", texto: "Con jabón, champú y sin récord de velocidad. ¿No me crees? Ve al baño y busca bien: te dejé algo ahí. 🚿😂",
+  { emoji: "🧼", titulo: "Vale por un baño largo", texto: "Con jabón, champú y sin récord de velocidad. ¿No me crees? Escondí una sorpresa en la casa: usa el detector. 🧭😂",
+    pistas: ["🥶 Frío, frío... no está en tu cuarto.", "😐 Tibio: hay agua cerca.", "🥵 Caliente: de ahí sales a la velocidad de la luz.", "🔥 ¡Te quemas! Está en el baño. 🚿"],
     requiere: 1 },   // número del regalo que hay que abrir antes
 ];
 /* =============================================== */
@@ -168,7 +241,7 @@ try {
   // Para quien prepara los regalos: abrir la página con ?reiniciar los vuelve a cerrar
   if (new URLSearchParams(location.search).has("reiniciar")) {
     localStorage.removeItem(CLAVE);
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(null, "", location.pathname + (new URLSearchParams(location.search).has("probar") ? "?probar" : ""));
   }
   abiertos = new Set(JSON.parse(localStorage.getItem(CLAVE)) || []);
 } catch {}
@@ -189,12 +262,34 @@ NOMBRE.split(" ").forEach((palabra, i) => {
   $("nombre").append(grupo);
 });
 
+function actualizarDetector() {
+  REGALOS.forEach((r, i) => {
+    if (!r.pistas || !abiertos.has(i) || $("pista" + i)) return;
+    const caja = document.createElement("div"), titulo = document.createElement("h2"), texto = document.createElement("p"), boton = document.createElement("button");
+    let k = 0;
+    caja.id = "pista" + i;
+    titulo.textContent = `🧭 Detector: Regalo ${i + 1}`;
+    texto.textContent = "Hay algo escondido en la casa...";
+    boton.className = "boton"; boton.textContent = "Pedir pista";
+    boton.onclick = () => {
+      texto.textContent = r.pistas[k++];
+      nota(300 + k * 150, 0, .4, .2);
+      boton.textContent = "Otra pista";
+      boton.hidden = k === r.pistas.length;
+    };
+    caja.append(titulo, texto, boton);
+    $("detector").append(caja);
+  });
+}
 const bloqueado = i => REGALOS[i].requiere && !abiertos.has(REGALOS[i].requiere - 1);
 function actualizarEstado() {
   document.querySelectorAll(".regalo").forEach((b, i) => {
     if (!abiertos.has(i)) b.querySelector(".etiqueta").textContent = bloqueado(i) ? `🔒 Abre antes el Regalo ${REGALOS[i].requiere}` : `Regalo ${i + 1}`;
   });
+  actualizarDetector();
   const faltan = REGALOS.filter((_, i) => !abiertos.has(i)).length;
+  $("cNombre").textContent = NOMBRE;
+  $("diploma").hidden = !!faltan;
   $("estado").textContent = !faltan ? MENSAJE_FINAL
     : faltan === REGALOS.length ? "Papá Noel dejó algo para ti. ¡Toca un regalo!"
     : faltan === 1 ? "¡Te queda 1 regalo por abrir!" : `Te quedan ${faltan} regalos por abrir`;
@@ -210,10 +305,52 @@ function mostrarAbierto(boton, r) {
   boton.querySelector(".etiqueta").replaceChildren(titulo, r.texto);
 }
 
+async function medirBano() {
+  const linea = document.createElement("li"), barra = document.createElement("progress");
+  linea.append("🚿 Midiendo tu baño...", barra);
+  barra.max = 20; barra.value = 0;
+  $("dLista").append(linea);
+  linea.scrollIntoView({ block: "nearest" });
+  for (let k = 1; k <= 20; k++) { barra.value = k; nota(400 + k * 50, 0, .08, .08); await pausa(70); }
+  linea.textContent = "⚡ Resultado: ¡velocidad de la luz!";
+  await pausa(1500);
+  linea.remove();
+}
+function apelar(monto) {   // el botón se escapa unas veces y luego Papá Noel acepta la apelación
+  const b = $("apelar");
+  let veces = 0, ultima = 0;
+  $("dTitulo").textContent = `Veredicto: $${monto}`;
+  $("dTexto").textContent = "¿No estás de acuerdo? Puedes apelar.";
+  b.hidden = false;
+  b.scrollIntoView({ block: "nearest" });
+  return new Promise(listo => {
+    const fin = async texto => {
+      clearTimeout(limite);
+      b.onpointerenter = b.onclick = null;
+      b.hidden = true; b.classList.remove("huye"); b.style.cssText = "";
+      $("dTitulo").textContent = "Apelación aceptada";
+      $("dTexto").textContent = texto;
+      await pausa(2200);
+      listo();
+    };
+    const limite = setTimeout(() => fin("El reno se aburrió de esperar. Revisaremos tu caso..."), 16000);
+    b.onpointerenter = b.onclick = () => {
+      if (Date.now() - ultima < 350) return;   // un toque dispara los dos eventos
+      ultima = Date.now();
+      if (++veces > 5) return fin("¡Está bien, está bien! Cansaste al botón. Revisaremos tu caso...");
+      const { width, height } = b.getBoundingClientRect();
+      b.classList.add("huye");
+      b.style.left = azar(10, innerWidth - width - 10) + "px";
+      b.style.top = azar(10, innerHeight - height - 10) + "px";
+      $("dTexto").textContent = ["¡Casi!", "Uy, se movió.", "El botón está nervioso.", "¡Más rápido!", "Ya se está cansando..."][veces - 1];
+      nota(500 + veces * 90, 0, .15, .2);
+    };
+  });
+}
 const pausa = ms => new Promise(listo => setTimeout(listo, ms));
 let pendiente = null;
 async function escanear(r) {
-  const dialogo = $("dialogo"), boton = dialogo.querySelector(".boton");
+  const dialogo = $("dialogo"), boton = $("genial");
   let monto = r.maximo;
   boton.hidden = true;
   $("dMonto").textContent = "$" + monto;
@@ -228,15 +365,18 @@ async function escanear(r) {
   await pausa(3000);
 
   dialogo.classList.add("escaneando");
-  $("dTitulo").textContent = "Escaneando tu año...";
+  $("dTitulo").textContent = "Escaneando...";
   $("dTexto").textContent = "";
-  for (const [texto, cambio] of r.escaner) {
-    await pausa(1300);
+  for (const [texto, cambio, reno, extra] of r.escaner) {
+    await pausa(1900);
+    if (extra === "medidor") await medirBano();
+    if (extra === "apelar") await apelar(monto);
     const linea = document.createElement("li"), valor = document.createElement("b");
     valor.textContent = cambio ? (cambio > 0 ? "+$" : "-$") + Math.abs(cambio) : "✔";
     valor.className = cambio < 0 ? "resta" : "suma";
     linea.append(texto, valor);
     $("dLista").append(linea);
+    $("dTexto").textContent = `🦌 «${reno}»`;
     linea.scrollIntoView({ block: "nearest" });
     nota(cambio < 0 ? 220 : 880, 0, .35, .2);
     for (let k = Math.abs(cambio); k > 0; k--) {
@@ -245,8 +385,9 @@ async function escanear(r) {
       await pausa(25);
     }
   }
-  await pausa(1600);
+  await pausa(2600);
 
+  guardar(REGALOS.indexOf(r));
   dialogo.classList.remove("escaneando");
   $("dLista").replaceChildren();
   $("dTitulo").textContent = "¡APROBADO! " + r.titulo;
@@ -258,12 +399,15 @@ async function escanear(r) {
   fanfarria();
 }
 
+function guardar(i) {
+  abiertos.add(i);
+  try { localStorage.setItem(CLAVE, JSON.stringify([...abiertos])); } catch {}
+}
 let ocupado = false;
 function abrir(boton, i) {
   if (ocupado || abiertos.has(i)) return;
   ocupado = true;
-  abiertos.add(i);                       // se guarda antes de animar: recargar no lo vuelve a cerrar
-  try { localStorage.setItem(CLAVE, JSON.stringify([...abiertos])); } catch {}
+  if (!REGALOS[i].escaner) guardar(i);   // se guarda antes de animar; el del escáner, al terminar, para que recargar no lo salte
   boton.classList.add("abriendo");
   cascabel();
   setTimeout(() => {
@@ -287,6 +431,51 @@ function abrir(boton, i) {
       ocupado = false;
     }, 700);
   }, 900);
+}
+
+/* Juego: atrapar copos en 15 segundos. Cada derrota baja la meta, para que nadie se quede sin regalo. */
+let relojes = [];
+const pararJuego = () => { relojes.forEach(clearInterval); relojes = []; $("campo").replaceChildren(); };
+$("dJuego").onclose = pararJuego;
+function prepararJuego(boton, i, meta = 12) {
+  $("jTitulo").textContent = "¡Última prueba!";
+  $("jTexto").textContent = `Atrapa ${meta} copos en 15 segundos.`;
+  $("jBoton").textContent = "¡Empezar!";
+  $("jInfo").textContent = "";
+  $("jFin").hidden = false;
+  $("jBoton").onclick = () => jugar(boton, i, meta);
+  if (!$("dJuego").open) $("dJuego").showModal();
+}
+function jugar(boton, i, meta) {
+  let atrapados = 0, segundos = 15;
+  const info = () => $("jInfo").textContent = `❄️ ${atrapados} de ${meta}   ⏱️ ${segundos}`;
+  $("jFin").hidden = true;
+  info();
+  const soltar = () => {
+    const c = document.createElement("button");
+    c.className = "copo"; c.textContent = "❄️"; c.setAttribute("aria-label", "Copo");
+    c.style.left = azar(0, innerWidth - 72) + "px";
+    if (quieto) c.style.top = azar(70, innerHeight - 90) + "px";
+    c.onpointerdown = c.onclick = () => {
+      if (!c.isConnected) return;
+      c.remove(); atrapados++; info(); nota(700 + atrapados * 50, 0, .2, .2);
+      if (atrapados < meta) return;
+      pararJuego();
+      $("dJuego").close();
+      abrir(boton, i);
+    };
+    $("campo").append(c);
+    setTimeout(() => c.remove(), 3400);
+  };
+  soltar();
+  relojes = [setInterval(soltar, 420), setInterval(() => {
+    segundos--; info();
+    if (segundos) return;
+    pararJuego();
+    prepararJuego(boton, i, Math.max(4, meta - 3));
+    $("jTitulo").textContent = "¡Casi! Se te escaparon";
+    $("jBoton").textContent = "Otra vez";
+  }, 1000)];
 }
 
 /* Preguntas para desbloquear. Se compara la huella (SHA-256), no el texto.
@@ -317,7 +506,7 @@ $("pForm").onsubmit = async e => {
   const [boton, i] = preguntado, r = REGALOS[i];
   if (r.respuestas.includes(await huella($("pRespuesta").value))) {
     $("dPregunta").close();
-    return abrir(boton, i);
+    return r.juego ? prepararJuego(boton, i) : abrir(boton, i);
   }
   fallos++;
   $("pAviso").textContent = fallos > 1 && r.pista ? "Pista: " + r.pista : "Mmm... esa no es. ¡Intenta otra vez!";
@@ -339,7 +528,7 @@ REGALOS.forEach((r, i) => {
 actualizarEstado();
 
 // Durante el escaneo, ni Escape ni el botón "atrás" cierran la ventana (el botón ¡Genial! sigue oculto)
-const enBroma = () => $("dialogo").querySelector(".boton").hidden;
+const enBroma = () => $("genial").hidden;
 $("dialogo").oncancel = e => { if (enBroma()) e.preventDefault(); };
 $("dialogo").onclose = () => {
   if (enBroma()) return $("dialogo").showModal();   // algunos navegadores cierran igual al segundo intento
@@ -395,8 +584,48 @@ function villancico() {   // Jingle Bells (dominio público): nota y duración e
   ultima.onended = villancico;
 }
 
+/* Entrada: toque -> cuenta regresiva -> llamada -> regalos
+   ponytail: usa la hora del teléfono; quien la cambie se salta la espera. */
 $("regalos").inert = true;
-$("inicio").onclick = () => { $("inicio").hidden = true; $("regalos").inert = false; };
+const probar = new URLSearchParams(location.search).has("probar");   // ?probar salta la cuenta regresiva
+$("inicio").onclick = () => {
+  $("inicio").hidden = true;
+  const faltan = () => APERTURA && !probar ? Math.ceil((new Date(APERTURA) - Date.now()) / 1000) : 0;
+  if (faltan() <= 0) return llamar();
+  const pintarReloj = () => {
+    const s = faltan();
+    if (s <= 0) { clearInterval(reloj); $("cuenta").hidden = true; return llamar(); }
+    $("reloj").textContent = [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":");
+  };
+  const reloj = setInterval(pintarReloj, 500);
+  $("cuenta").hidden = false;
+  pintarReloj();
+};
+function entrar() {
+  $("llamada").hidden = true;
+  $("regalos").inert = false;
+  document.body.classList.remove("espera");
+}
+function llamar() {
+  if (abiertos.size) return entrar();   // si ya abrió algo, Papá Noel no vuelve a llamar
+  const timbre = () => [880, 1108, 880, 1108].forEach((hz, k) => nota(hz, k * .13, .13, .2));
+  const sonar = setInterval(timbre, 1800);
+  let k = 0;
+  $("llamada").hidden = false;
+  $("llamada").classList.add("sonando");
+  $("lDice").textContent = "Llamada entrante desde el Polo Norte...";
+  timbre();
+  $("lNo").onclick = () => { $("lDice").textContent = "Papá Noel insiste. A él no se le cuelga. 😤"; $("lNo").hidden = true; };
+  $("lSi").onclick = () => {
+    clearInterval(sonar);
+    $("llamada").classList.remove("sonando");
+    $("lNo").hidden = true;
+    if (k === LLAMADA.length) return entrar();
+    $("lDice").textContent = LLAMADA[k++];
+    $("lSi").textContent = k === LLAMADA.length ? "¡Ver mis regalos!" : "Siguiente";
+    nota(200, 0, .3, .2);
+  };
+}
 
 /* Nieve y confeti */
 const lienzo = $("lienzo"), ctx = lienzo.getContext("2d");
