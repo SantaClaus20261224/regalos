@@ -153,6 +153,8 @@ const REGALOS = [
   { emoji: "🪂", titulo: "paVos para Fortnite", texto: "¡Vienen en camino en el trineo! Revisa tu cuenta en estos días 🛷",
     pregunta: "¿Qué se pone en la punta del árbol de Navidad?", pista: "También se ve en el cielo de noche",
     respuestas: ["d9078313c20e82941879e10262ab7a761f29a61e835f9a76a742f3f914cea941"] },
+  { emoji: "🧼", titulo: "Vale por un baño largo", texto: "Con jabón, champú y sin récord de velocidad. Cortesía del escáner de Papá Noel. 🚿😂",
+    requiere: 1 },   // número del regalo que hay que abrir antes
 ];
 /* =============================================== */
 
@@ -187,7 +189,11 @@ NOMBRE.split(" ").forEach((palabra, i) => {
   $("nombre").append(grupo);
 });
 
+const bloqueado = i => REGALOS[i].requiere && !abiertos.has(REGALOS[i].requiere - 1);
 function actualizarEstado() {
+  document.querySelectorAll(".regalo").forEach((b, i) => {
+    if (!abiertos.has(i)) b.querySelector(".etiqueta").textContent = bloqueado(i) ? `🔒 Abre antes el Regalo ${REGALOS[i].requiere}` : `Regalo ${i + 1}`;
+  });
   const faltan = REGALOS.filter((_, i) => !abiertos.has(i)).length;
   $("estado").textContent = !faltan ? MENSAJE_FINAL
     : faltan === REGALOS.length ? "Papá Noel dejó algo para ti. ¡Toca un regalo!"
@@ -293,6 +299,12 @@ async function huella(t) {   // para crear una nueva: en la consola del navegado
 let preguntado, fallos;
 function tocar(boton, i) {
   if (ocupado || abiertos.has(i)) return;
+  if (bloqueado(i)) {
+    nota(196, 0, .4, .2);
+    boton.classList.add("abriendo");
+    setTimeout(() => boton.classList.remove("abriendo"), 450);
+    return;
+  }
   if (!REGALOS[i].pregunta) return abrir(boton, i);
   preguntado = [boton, i]; fallos = 0;
   $("pTexto").textContent = REGALOS[i].pregunta;
