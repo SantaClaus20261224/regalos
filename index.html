@@ -205,9 +205,8 @@ function mostrarAbierto(boton, r) {
 }
 
 const pausa = ms => new Promise(listo => setTimeout(listo, ms));
-let turno = 0, pendiente = null;
+let pendiente = null;
 async function escanear(r) {
-  const mio = ++turno, vigente = () => mio === turno;   // si cierra la ventana, la broma se detiene
   const dialogo = $("dialogo"), boton = dialogo.querySelector(".boton");
   let monto = r.maximo;
   boton.hidden = true;
@@ -215,18 +214,18 @@ async function escanear(r) {
   $("dTitulo").textContent = "¡PREMIO MÁXIMO!";
   $("dTexto").textContent = `¡Te tocó la tarjeta de Roblox de $${monto}!`;
   fanfarria();
-  await pausa(3800); if (!vigente()) return;
+  await pausa(3800);
 
   [440, 330, 440, 330].forEach((hz, k) => nota(hz, k * .25, .25, .2));
   $("dTitulo").textContent = "⚠️ Un momento...";
   $("dTexto").textContent = "Papá Noel tiene que revisar cómo te portaste este año.";
-  await pausa(3000); if (!vigente()) return;
+  await pausa(3000);
 
   dialogo.classList.add("escaneando");
   $("dTitulo").textContent = "Escaneando tu año...";
   $("dTexto").textContent = "";
   for (const [texto, cambio] of r.escaner) {
-    await pausa(1300); if (!vigente()) return;
+    await pausa(1300);
     const linea = document.createElement("li"), valor = document.createElement("b");
     valor.textContent = cambio ? (cambio > 0 ? "+$" : "-$") + Math.abs(cambio) : "✔";
     valor.className = cambio < 0 ? "resta" : "suma";
@@ -237,10 +236,10 @@ async function escanear(r) {
     for (let k = Math.abs(cambio); k > 0; k--) {
       monto += Math.sign(cambio);
       $("dMonto").textContent = "$" + monto;
-      await pausa(25); if (!vigente()) return;
+      await pausa(25);
     }
   }
-  await pausa(1600); if (!vigente()) return;
+  await pausa(1600);
 
   dialogo.classList.remove("escaneando");
   $("dLista").replaceChildren();
@@ -327,11 +326,11 @@ REGALOS.forEach((r, i) => {
 });
 actualizarEstado();
 
+// Durante el escaneo, ni Escape ni el botón "atrás" cierran la ventana (el botón ¡Genial! sigue oculto)
+const enBroma = () => $("dialogo").querySelector(".boton").hidden;
+$("dialogo").oncancel = e => { if (enBroma()) e.preventDefault(); };
 $("dialogo").onclose = () => {
-  turno++;
-  $("dialogo").classList.remove("escaneando");
-  $("dialogo").querySelector(".boton").hidden = false;
-  $("dLista").replaceChildren();
+  if (enBroma()) return $("dialogo").showModal();   // algunos navegadores cierran igual al segundo intento
   if (pendiente) { mostrarAbierto(...pendiente); pendiente = null; }
   if (!actualizarEstado()) {
     scrollTo({ top: 0, behavior: "smooth" });
