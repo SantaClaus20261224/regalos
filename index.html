@@ -212,7 +212,7 @@ const REGALOS = [
     pistas: ["🥶 Frío, frío... no está en la cocina.", "😐 Tibio: es algo que abres casi todos los días.", "🥵 Caliente: ahí guardas lo que te pones.", "🔥 ¡Te quemas! Busca en tu cajón de ropa."],
     pregunta: "¿Cómo se llama el reno de la nariz roja?", pista: "Empieza con R y brilla en la noche",
     respuestas: ["edf10d60331f6bacb92ced9aec8da18b5cd8962f40dbffbcc4f2b56cfdfeb258", "a34467af68507b8a79501653055ddcea960689bba444e339acd557eea4ca2538"],
-    // Empieza en "maximo" y cada línea suma o resta hasta llegar al premio real (100 - 90 + 15 = 25). Lo tercero lo dice el reno.
+    // Empieza en "maximo" y cada línea suma o resta hasta llegar al premio real (100 - 90 + 15 = 25). Lo tercero lo dice el reno (audios voz/reno-1.mp3, reno-2.mp3...).
     maximo: 100,
     escaner: [
       ["😇 Ser buena persona: confirmado", 0, "Va bien... demasiado bien. Sospechoso."],
@@ -370,7 +370,7 @@ async function escanear(r) {
   $("dTitulo").textContent = "Escaneando...";
   $("dTexto").textContent = "";
   await pausa(1500);
-  for (const [texto, cambio, reno, extra] of r.escaner) {
+  for (const [i, [texto, cambio, reno, extra]] of r.escaner.entries()) {
     if (extra === "medidor") await medirBano();
     if (extra === "apelar") await apelar(monto);
     const linea = document.createElement("li"), valor = document.createElement("b");
@@ -379,7 +379,7 @@ async function escanear(r) {
     linea.append(texto, valor);
     $("dLista").append(linea);
     $("dTexto").textContent = `🦌 «${reno}»`;
-    const dicho = hablar(reno, true);
+    const dicho = decir("reno-" + (i + 1), reno, true);
     linea.scrollIntoView({ block: "nearest" });
     nota(cambio < 0 ? 220 : 880, 0, .35, .2);
     for (let k = Math.abs(cambio); k > 0; k--) {
@@ -588,21 +588,22 @@ function villancico() {   // Jingle Bells (dominio público): nota y duración e
   ultima.onended = villancico;
 }
 
-/* Voces: Papá Noel usa los audios de voz/ y, si fallan, la voz del teléfono (grave). El reno usa la del teléfono (aguda). Si no hay, queda el texto. */
+/* Voces: Papá Noel y el reno usan los audios de voz/ y, si fallan, la voz del teléfono. Si no hay, queda el texto. */
 const voz = window.speechSynthesis;
 const volumen = v => { if (salida) salida.gain.value = silencio ? 0 : v; };
 voz?.getVoices();   // algunos navegadores cargan la lista recién al pedirla
 let frase;
 const pista = new Audio();   // uno solo: el iPhone solo deja seguir sonando al que arrancó con el toque
 function callar() { frase = null; voz?.cancel(); pista.pause(); volumen(1); }
-function decirSanta(k) {   // la promesa se cumple al terminar la frase
+function decir(archivo, texto, reno = false) {   // la promesa se cumple al terminar la frase
   if (silencio) return Promise.resolve();
   callar();
-  pista.src = `voz/santa-${k + 1}.mp3`;
+  pista.muted = false;
+  pista.src = `voz/${archivo}.mp3`;
   volumen(.25);
   return new Promise(listo => {
     pista.onended = pista.onpause = () => { volumen(1); listo(); };
-    pista.play().catch(e => e.name === "AbortError" ? listo() : hablar(LLAMADA[k]).then(listo));
+    pista.play().catch(e => e.name === "AbortError" ? listo() : hablar(texto, reno).then(listo));
   });
 }
 function hablar(texto, reno = false) {   // la promesa se cumple al terminar de hablar
@@ -627,6 +628,10 @@ $("regalos").inert = true;
 const probar = new URLSearchParams(location.search).has("probar");   // ?probar salta la cuenta regresiva
 $("inicio").onclick = () => {
   $("inicio").hidden = true;
+  // este toque habilita la voz en iPhone, aunque después no haya llamada
+  pista.muted = true;
+  pista.src = "voz/santa-1.mp3";
+  pista.play().then(() => { if (pista.muted) pista.pause(); }).catch(() => {});
   const faltan = () => APERTURA && !probar ? Math.ceil((new Date(APERTURA) - Date.now()) / 1000) : 0;
   if (faltan() <= 0) return llamar();
   const pintarReloj = () => {
@@ -661,7 +666,7 @@ function llamar() {
       while (document.hidden) await pausa(300);   // si sale de la página, Santa espera
       $("lDice").textContent = LLAMADA[k];
       // al menos LECTURA para leer (sirve en silencio) y un tope por si el audio se traba
-      await Promise.all([pausa(LECTURA), Promise.race([decirSanta(k), pausa(12000)])]);
+      await Promise.all([pausa(LECTURA), Promise.race([decir("santa-" + (k + 1), LLAMADA[k]), pausa(12000)])]);
       await pausa(400);
     }
     entrar();
